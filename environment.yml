@@ -1,0 +1,28 @@
+# Environment used for the paper (macOS arm64). The numerical packages are pinned to the conda-forge builds we used:
+# with them, the notebook should reproduce the paper's samples exactly. Other builds give the same posteriors up to 
+# sampling noise.
+#   conda env create -f environment.yml
+#   conda activate gw250114-dw
+name: gw250114-dw
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - numpy=2.5.4
+  - scipy=1.18.1
+  - jax=0.12.0.1
+  - jaxlib=0.12.0.1
+  - numpyro=0.22.0
+  - qnm=0.4.4
+  - pandas=3.0
+  - h5py=3.16
+  - pytables>=3.10,<4
+  - parse>=1.20
+  - seaborn=0.13
+  - gwosc
+  - ipykernel
+  - pip
+  - pip:
+      - lalsuite==7.26.16
+      - arviz[matplotlib,h5netcdf]~=1.3
+      - "ringdown @ git+https://github.com/SeppeStaelens/ringdown.git@dw-paper-v1"

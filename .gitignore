@@ -1,0 +1,5 @@
+data/
+results/
+figs/
+.ipynb_checkpoints/
+__pycache__/
