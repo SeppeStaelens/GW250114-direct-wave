@@ -24,8 +24,7 @@ T_MF = 0.337e-3                              # s
 
 # components of each model, in the order of the modes in the fit
 COMPONENTS = {"220+221": ["220", "221"], "220+DW": ["220", "DW"], "220+221+DW": ["220", "221", "DW"],
-              "220+221+222": ["220", "221", "222"], "220+DW+330": ["220", "DW", "330"],
-              "220+DW+d330": ["220", "DW", "330"]}
+              "220+DW+330": ["220", "DW", "330"], "220+DW+d330": ["220", "DW", "330"]}
 
 
 def colors2(n):
@@ -38,12 +37,11 @@ def colors2(n):
 # ---------------------------------------------------------------------------
 
 def lmn(mode):
+    """'DW' -> '\\mathrm{DW}', '220' -> '(2{,}2{,}0)'."""
     mode = str(mode).strip()
     if mode == "DW":
         return r"\mathrm{DW}"
-    if len(mode) == 3 and mode.isdigit():
-        return "({}{{,}}{}{{,}}{})".format(*mode)
-    return rf"\mathrm{{{mode}}}"
+    return "({}{{,}}{}{{,}}{})".format(*mode)
 
 
 def model_label(name, prefix="", wrap=None):
@@ -55,8 +53,8 @@ def model_label(name, prefix="", wrap=None):
     return "$" + prefix + " + ".join(lmn(m) for m in modes) + "$"
 
 
-def mode_symbol(sym, mode, suffix=""):
-    return rf"${sym}_{{{lmn(mode)}}}{suffix}$"
+def mode_symbol(sym, mode):
+    return rf"${sym}_{{{lmn(mode)}}}$"
 
 
 def base_legend(ax, handles, names, **kw):
@@ -73,17 +71,6 @@ def base_legend(ax, handles, names, **kw):
 # ---------------------------------------------------------------------------
 # amplitudes: significance and predicted evolution
 # ---------------------------------------------------------------------------
-
-def amplitude_significance(a):
-    """Significance of A > 0 as in arXiv:2509.08054 (Supp. IIB3): HPD mass at which A = 0 is excluded, from a KDE
-    reflected about A = 0. Returns (p, sigma); saturates at ~8 sigma."""
-    a = np.asarray(a).ravel()
-    kde = stats.gaussian_kde(a)
-    grid = np.linspace(0, a.max() * 1.2, 4000)
-    k = kde(grid) + kde(-grid)
-    p = min(np.trapezoid(np.where(k > k[0], k, 0.0), grid), 1 - 1e-16)
-    return p, stats.norm.isf((1 - p) / 2)
-
 
 def amplitude_excluded_below(a, nsigma=3.0, ngrid=8000):
     """Amplitude below which A is excluded at >= nsigma (the hatching of 2509.08054 Fig. 3): the lower edge of the
@@ -162,19 +149,15 @@ def mass_spin_figure(res, imr, starts, outdir, fname="mass_spin_vs_start",
                      snr=None, snr_model="220+DW"):
     """2x2 remnant figure: 90% regions of (M_f, chi_f) per start time, one panel per model, IMR 90% region in grey.
     imr: dict with IMR samples "m" and "chi". snr: {start time: posterior samples of the network matched-filter SNR}
-    of snr_model; if given, a bottom panel shows their median against start time."""
+    of snr_model; a bottom panel shows their median against start time."""
     starts = np.asarray(starts)
     cols = [plt.cm.viridis(x) for x in np.linspace(0, 0.95, len(starts))]
     cmap, norm = ListedColormap(cols), BoundaryNorm(np.append(starts - 2.5, starts[-1] + 2.5), len(starts))
     m_imr, chi_imr = np.median(imr["m"]), np.median(imr["chi"])
     with plt.style.context(STYLE):
-        if snr is None:
-            fig, axs = plt.subplots(2, 2, figsize=(FIG_WIDTH, 1.08 * FIG_WIDTH), sharex=True, sharey=True,
-                                    gridspec_kw=dict(hspace=0.06, wspace=0.06))
-        else:
-            fig = plt.figure(figsize=(FIG_WIDTH, 1.37 * FIG_WIDTH))
-            outer = fig.add_gridspec(2, 1, height_ratios=[2.0, 0.43], hspace=0.27)
-            axs = outer[0].subgridspec(2, 2, hspace=0.06, wspace=0.06).subplots(sharex=True, sharey=True)
+        fig = plt.figure(figsize=(FIG_WIDTH, 1.37 * FIG_WIDTH))
+        outer = fig.add_gridspec(2, 1, height_ratios=[2.0, 0.43], hspace=0.27)
+        axs = outer[0].subgridspec(2, 2, hspace=0.06, wspace=0.06).subplots(sharex=True, sharey=True)
         for ax, name in zip(axs.flat, panels):
             sns.kdeplot(x=imr["m"], y=imr["chi"], levels=[0.1, 1], fill=True, color="0.6", ax=ax, zorder=1)
             for t, c in zip(starts, cols):
@@ -197,17 +180,16 @@ def mass_spin_figure(res, imr, starts, outdir, fname="mass_spin_vs_start",
         cbar.set_label(r"$t_0 - t_{\rm peak}\ [M_f]$")
         cbar.ax.tick_params(length=0)
         cbar.outline.set_linewidth(0.5)
-        if snr is not None:
-            ax = fig.add_subplot(outer[1])
-            for t, c in zip(starts, cols):      # posterior median; the 5-95% spread is only ~0.1
-                ax.plot(t, np.median(snr[int(t)]), "+", ms=7, mec=c, mew=1.8, zorder=3)
-            ax.set(xlabel=r"$t_0 - t_{\rm peak}\ [M_f]$", ylabel=r"$\rho_{\rm mf}$", xticks=starts,
-                   xlim=(starts[0] - 2.5, starts[-1] + 2.5), ylim=(25, 53), yticks=[30, 40, 50])
-            ax.text(0.97, 0.9, model_label(snr_model), transform=ax.transAxes, ha="right", va="top")
-            ax.minorticks_on()
-            ax.grid(color="gainsboro", alpha=0.7, zorder=0)
-            ax.set_axisbelow(True)
-            ax.tick_params(axis="x", which="minor", bottom=False, top=False)
+        ax = fig.add_subplot(outer[1])
+        for t, c in zip(starts, cols):          # posterior median; the 5-95% spread is only ~0.1
+            ax.plot(t, np.median(snr[int(t)]), "+", ms=7, mec=c, mew=1.8, zorder=3)
+        ax.set(xlabel=r"$t_0 - t_{\rm peak}\ [M_f]$", ylabel=r"$\rho_{\rm mf}$", xticks=starts,
+               xlim=(starts[0] - 2.5, starts[-1] + 2.5), ylim=(25, 53), yticks=[30, 40, 50])
+        ax.text(0.97, 0.9, model_label(snr_model), transform=ax.transAxes, ha="right", va="top")
+        ax.minorticks_on()
+        ax.grid(color="gainsboro", alpha=0.7, zorder=0)
+        ax.set_axisbelow(True)
+        ax.tick_params(axis="x", which="minor", bottom=False, top=False)
         _save(fig, outdir, fname)
     return fig
 
@@ -259,17 +241,14 @@ def amplitudes_221_figure(res, series, hatches, t_ref, t_grid, xlim, xticks, out
     return fig
 
 
-HIGHER_COL = {"320": "#2a9d4b", "330": "#c0392b"}
-
-
-def amplitudes_3x0_figure(res, third="330", t_ref=-10, outdir=".", fname="pp330_amplitudes", ylims=None):
-    """Amplitudes of 220 + DW + <third> (even t0) and 220 + DW (odd t0) against start time, with the evolution
-    predicted from the 220 + DW + <third> fit at t_ref, and its 3 sigma exclusion (hatched, from every t0)."""
-    ref_model = f"220+DW+{third}"
+def amplitudes_330_figure(res, t_ref=-10, outdir=".", fname="pp330_amplitudes"):
+    """Amplitudes of 220 + DW + 330 (even t0) and 220 + DW (odd t0) against start time, with the evolution
+    predicted from the 220 + DW + 330 fit at t_ref, and its 3 sigma exclusion (hatched, from every t0)."""
+    ref_model = "220+DW+330"
     labs = COMPONENTS[ref_model]
     ref = res[(ref_model, t_ref)]
     t_grid = np.linspace(-16, 6, 200)
-    shown = {ref_model: dict(starts=range(-14, 5, 2), color=HIGHER_COL[third], marker="o", hatch=list(range(-15, 6))),
+    shown = {ref_model: dict(starts=range(-14, 5, 2), color="#c0392b", marker="o", hatch=list(range(-15, 6))),
              "220+DW": dict(starts=range(-15, 6, 2), color=plt.cm.Blues(0.8), marker="s", hatch=None)}
     with plt.style.context(STYLE):
         fig, axs = plt.subplots(len(labs), 1, figsize=(FIG_WIDTH, 1.45 * FIG_WIDTH), sharex=True,
@@ -288,7 +267,7 @@ def amplitudes_3x0_figure(res, third="330", t_ref=-10, outdir=".", fname="pp330_
                 if st["hatch"] is not None:
                     _hatch(ax, res, m, lab, st["hatch"], st["color"])
             ax.set_ylabel(mode_symbol("A", lab) + r"$(t_0)\ [10^{-21}]$")
-            ax.set_ylim(bottom=0, top=(ylims or {}).get(lab))
+            ax.set_ylim(bottom=0)
             ax.minorticks_on()
         h, l = axs[0].get_legend_handles_labels()
         names = [m for m in shown if model_label(m) in l]
@@ -312,7 +291,7 @@ def spectroscopy_330_figure(res_d, starts, f_imr, df_bounds, outdir, fname="d330
     ref, other, i = "330", "320", COMPONENTS["220+DW+d330"].index("330")
     lo_b, hi_b = df_bounds
     cols = dict(zip(starts, colors2(4)[:3]))
-    m330, m320, m220 = (1, -2, 3, 3, 0), (1, -2, 3, 2, 0), (1, -2, 2, 2, 0)
+    m330, m220 = (1, -2, 3, 3, 0), (1, -2, 2, 2, 0)
     with plt.style.context(STYLE):
         fig, (ax, axr) = plt.subplots(2, 1, figsize=(FIG_WIDTH, 1.6 * FIG_WIDTH),
                                       gridspec_kw=dict(height_ratios=[1, 0.8], hspace=0.38))
