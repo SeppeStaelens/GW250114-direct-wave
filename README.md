@@ -43,13 +43,14 @@ Downloaded by the notebook into `data/` on first run:
 If you use this code, please cite the paper:
 
 ```bibtex
-@article{TODO,
-  author        = {TODO},
-  title         = {Black hole spectroscopy: beyond quasinormal modes},
-  year          = {2026},
-  eprint        = {TODO},
-  archivePrefix = {arXiv},
-  primaryClass  = {gr-qc}
+@article{Dyer:2026ssw,
+    author = "Dyer, Richard and Moore, Christopher J. and Staelens, Seppe J.",
+    title = "{Black hole spectroscopy: beyond quasinormal modes}",
+    eprint = "2612.31193",
+    archivePrefix = "arXiv",
+    primaryClass = "gr-qc",
+    month = "12",
+    year = "2026"
 }
 ```
 
